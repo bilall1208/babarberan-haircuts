@@ -21,8 +21,8 @@ class TransaksiController extends Controller
         return $this->halaman();
     }
 
-    // route ini dibatasi role:admin
-    public function edit(Transaksi $transaksi)
+    // route ini dibatasi role:admin: form terisi kebalikan dari transaksi yang salah
+    public function koreksi(Transaksi $transaksi)
     {
         return $this->halaman($transaksi->load('detail'));
     }
@@ -31,7 +31,7 @@ class TransaksiController extends Controller
     {
         $this->izinkanLihat($transaksi);
 
-        $transaksi->load(['detail', 'user']);
+        $transaksi->load(['detail', 'user', 'asli']);
         $totalSemua = $this->lingkup()->sum('total');
 
         return view('admin.transaksi.show', compact('transaksi', 'totalSemua'));
@@ -51,11 +51,13 @@ class TransaksiController extends Controller
 
     public function store(Request $request)
     {
-        $data  = $this->validasi($request);
         $admin = Auth::user()->isAdmin();
+        $data  = $this->validasi($request, $admin);
 
         $ids        = collect($data['items'])->pluck('layanan_id')->unique();
-        $layananMap = Layanan::where('aktif', true)->whereIn('id', $ids)->get()->keyBy('id');
+        $layananMap = Layanan::whereIn('id', $ids)
+            ->when(! $admin, fn ($q) => $q->where('aktif', true))   // koreksi admin boleh memakai layanan yang sudah nonaktif
+            ->get()->keyBy('id');
 
         if ($layananMap->count() !== $ids->count()) {
             return back()->withInput()
@@ -64,15 +66,23 @@ class TransaksiController extends Controller
 
         // kasir tidak bisa mengubah harga: selalu memakai harga dari daftar layanan
         [$baris, $total] = $this->susunBaris($data['items'], $layananMap, $admin);
-        $bayar           = $this->pembayaran($data, $total);
+
+        $adaNegatif = collect($baris)->contains(fn ($b) => $b['qty'] < 0);
+        if ($adaNegatif && trim((string) ($data['catatan'] ?? '')) === '') {
+            throw ValidationException::withMessages(['catatan' => 'Alasan koreksi wajib diisi.']);
+        }
+
+        $bayar = $this->pembayaran($data, $total);
 
         DB::beginTransaction();                                   // START TRANSACTION
         try {
             $transaksi = Transaksi::create([
-                'kode'    => 'TRX-' . now()->format('YmdHis') . '-' . random_int(100, 999),
-                'tanggal' => $data['tanggal'],
-                'total'   => $total,
-                'user_id' => Auth::id(),
+                'kode'         => 'TRX-' . now()->format('YmdHis') . '-' . random_int(100, 999),
+                'tanggal'      => now()->toDateString(),          // otomatis hari ini
+                'total'        => $total,
+                'user_id'      => Auth::id(),
+                'catatan'      => $data['catatan'] ?? null,
+                'koreksi_dari' => $admin ? ($data['koreksi_dari'] ?? null) : null,
             ] + $bayar);
 
             foreach ($baris as $b) {
@@ -88,56 +98,7 @@ class TransaksiController extends Controller
                 ->with('error', 'Transaksi gagal disimpan, tidak ada data yang berubah.');
         }
 
-        return redirect()->route('admin.transaksi.show', $transaksi);
-    }
-
-    // route ini dibatasi role:admin
-    public function update(Request $request, Transaksi $transaksi)
-    {
-        $data = $this->validasi($request);
-
-        $ids        = collect($data['items'])->pluck('layanan_id')->unique();
-        $layananMap = Layanan::whereIn('id', $ids)->get()->keyBy('id');
-
-        [$baris, $total] = $this->susunBaris($data['items'], $layananMap, true);
-        $bayar           = $this->pembayaran($data, $total);
-
-        DB::beginTransaction();
-        try {
-            $transaksi->update(['tanggal' => $data['tanggal'], 'total' => $total] + $bayar);
-
-            $transaksi->detail()->delete();
-            foreach ($baris as $b) {
-                $transaksi->detail()->create($b);
-            }
-
-            DB::commit();
-        } catch (Throwable $e) {
-            DB::rollBack();
-            report($e);
-
-            return back()->withInput()
-                ->with('error', 'Perubahan gagal disimpan, data lama tidak berubah.');
-        }
-
-        return redirect()->route('admin.transaksi.index')->with('success', 'Perubahan berhasil disimpan');
-    }
-
-    // route ini dibatasi role:admin
-    public function destroy(Transaksi $transaksi)
-    {
-        try {
-            DB::transaction(function () use ($transaksi) {
-                $transaksi->detail()->delete();
-                $transaksi->delete();
-            });
-        } catch (Throwable $e) {
-            report($e);
-
-            return back()->with('error', 'Transaksi gagal dihapus.');
-        }
-
-        return redirect()->route('admin.transaksi.index')->with('success', 'Transaksi berhasil dihapus');
+        return redirect()->route('admin.transaksi.struk', [$transaksi, 'otomatis' => 1]);
     }
 
     /** Admin: semua transaksi. Kasir: hanya transaksi yang dia input sendiri. */
@@ -153,16 +114,15 @@ class TransaksiController extends Controller
         abort_unless(Auth::user()->isAdmin() || $transaksi->user_id === Auth::id(), 403);
     }
 
-    private function halaman(?Transaksi $edit = null)
+    private function halaman(?Transaksi $koreksi = null)
     {
-        $ids = $edit ? $edit->detail->pluck('layanan_id')->all() : [];
+        $ids = $koreksi ? $koreksi->detail->pluck('layanan_id')->all() : [];
 
-        // saat mengedit, layanan lama yang sudah nonaktif tetap ikut tampil
         $layanan = Layanan::where('aktif', true)
             ->when($ids, fn ($q) => $q->orWhereIn('id', $ids))
             ->orderBy('nama')->orderBy('harga')->get();
 
-        $riwayat         = $this->lingkup()->with('detail')->orderByDesc('tanggal')->orderByDesc('id')->paginate(10);
+        $riwayat         = $this->lingkup()->with(['detail', 'asli'])->orderByDesc('id')->paginate(10);
         $jumlahTransaksi = $this->lingkup()->count();
         $totalSemua      = $this->lingkup()->sum('total');
         $awal            = $this->lingkup()->min('tanggal');
@@ -173,11 +133,11 @@ class TransaksiController extends Controller
         )->sum('qty');
 
         return view('admin.transaksi.index', compact(
-            'edit', 'layanan', 'riwayat', 'jumlahTransaksi', 'totalSemua', 'totalUnit', 'awal', 'akhir'
+            'koreksi', 'layanan', 'riwayat', 'jumlahTransaksi', 'totalSemua', 'totalUnit', 'awal', 'akhir'
         ));
     }
 
-    /** Hitung semua baris layanan dan total transaksi. */
+    /** Hitung semua baris layanan dan total transaksi (jumlah boleh negatif untuk koreksi). */
     private function susunBaris(array $items, $layananMap, bool $pakaiHargaKiriman): array
     {
         $baris = [];
@@ -202,9 +162,18 @@ class TransaksiController extends Controller
         return [$baris, $total];
     }
 
-    /** Tunai: uang diterima harus cukup. QRIS/Transfer: dianggap lunas pas. */
+    /** Total <= 0 = koreksi (tanpa uang diterima). Tunai: uang harus cukup. QRIS/Transfer: lunas pas. */
     private function pembayaran(array $data, int $total): array
     {
+        if ($total <= 0) {
+            return [
+                'metode_bayar' => $data['metode_bayar'],
+                'jumlah_bayar' => $total,
+                'kembalian'    => 0,
+                'referensi'    => $data['referensi'] ?? null,
+            ];
+        }
+
         if ($data['metode_bayar'] === 'tunai') {
             if (($data['jumlah_bayar'] ?? '') === '') {
                 throw ValidationException::withMessages(['jumlah_bayar' => 'Uang diterima wajib diisi.']);
@@ -229,13 +198,13 @@ class TransaksiController extends Controller
         ];
     }
 
-    private function validasi(Request $request): array
+    private function validasi(Request $request, bool $admin): array
     {
         $items = collect($request->input('items', []))
             ->filter(fn ($i) => is_array($i))
             ->map(fn ($i) => [
                 'layanan_id' => $i['layanan_id'] ?? null,
-                'qty'        => preg_replace('/\D/', '', (string) ($i['qty'] ?? '')),
+                'qty'        => preg_replace('/[^\d-]/', '', (string) ($i['qty'] ?? '')),   // tanda minus dipertahankan
                 'harga'      => preg_replace('/\D/', '', (string) ($i['harga'] ?? '')),
             ])->values()->all();
 
@@ -244,32 +213,37 @@ class TransaksiController extends Controller
             'jumlah_bayar' => preg_replace('/\D/', '', (string) $request->input('jumlah_bayar')),
         ]);
 
-        return $request->validate([
-            'tanggal'            => ['required', 'date'],
+        $data = $request->validate([
             'items'              => ['required', 'array', 'min:1', 'max:20'],
             'items.*.layanan_id' => ['required', 'integer', 'exists:layanan,id'],
-            'items.*.qty'        => ['required', 'integer', 'min:1', 'max:99'],
+            'items.*.qty'        => ['required', 'regex:/^-?[1-9]\d?$/'],        // 1..99 atau -1..-99, bukan 0
             'items.*.harga'      => ['required', 'integer', 'min:0'],
             'metode_bayar'       => ['required', Rule::in(['tunai', 'qris', 'transfer'])],
             'jumlah_bayar'       => ['nullable', 'integer', 'min:0'],
             'referensi'          => ['nullable', 'string', 'max:50'],
+            'catatan'            => ['nullable', 'string', 'max:150'],
+            'koreksi_dari'       => ['nullable', 'integer', 'exists:transaksi,id'],
         ], [
-            'tanggal.required'            => 'Tanggal wajib diisi.',
-            'tanggal.date'                => 'Format tanggal tidak valid.',
             'items.required'              => 'Tambahkan minimal satu layanan.',
             'items.min'                   => 'Tambahkan minimal satu layanan.',
             'items.max'                   => 'Maksimal 20 layanan per transaksi.',
             'items.*.layanan_id.required' => 'Pilih layanan pada baris ini.',
             'items.*.layanan_id.exists'   => 'Layanan tidak ditemukan.',
             'items.*.qty.required'        => 'Jumlah wajib diisi.',
-            'items.*.qty.integer'         => 'Jumlah harus berupa angka.',
-            'items.*.qty.min'             => 'Jumlah minimal 1.',
-            'items.*.qty.max'             => 'Jumlah maksimal 99.',
+            'items.*.qty.regex'           => 'Jumlah harus angka 1–99 (admin: -1 sampai -99 untuk koreksi).',
             'items.*.harga.required'      => 'Harga satuan wajib diisi.',
             'items.*.harga.integer'       => 'Harga satuan harus berupa angka.',
             'metode_bayar.required'       => 'Pilih metode pembayaran.',
             'metode_bayar.in'             => 'Metode pembayaran tidak valid.',
             'referensi.max'               => 'No. referensi maksimal 50 karakter.',
+            'catatan.max'                 => 'Alasan maksimal 150 karakter.',
         ]);
+
+        // hanya admin yang boleh membuat jumlah negatif (koreksi)
+        if (! $admin && collect($data['items'])->contains(fn ($i) => (int) $i['qty'] < 0)) {
+            throw ValidationException::withMessages(['items' => 'Jumlah negatif (koreksi) hanya bisa dilakukan oleh admin.']);
+        }
+
+        return $data;
     }
 }

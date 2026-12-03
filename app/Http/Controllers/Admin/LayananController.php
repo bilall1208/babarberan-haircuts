@@ -90,7 +90,7 @@ class LayananController extends Controller
             }
         }
         return view('admin.layanan.index', compact('daftar', 'jenis', 'catatan', 'edit', 'mode', 'hargaLain'));
-    }
+    }  
 
     private function validasi(Request $request): array
     {

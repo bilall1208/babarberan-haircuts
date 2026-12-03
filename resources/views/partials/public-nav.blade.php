@@ -3,9 +3,9 @@
         ['label' => 'Home',    'href' => url('/')],
         ['label' => 'Tentang', 'href' => url('/') . '#tentang'],
         ['label' => 'Layanan', 'href' => url('/') . '#layanan'],
-        ['label' => 'Galeri',  'href' => url('/') . '#galeri'],
+        ['label' => 'Katalog', 'href' => url('/') . '#katalog'],
         ['label' => 'Kontak',  'href' => url('/') . '#kontak'],
-        ['label' => 'Admin',   'href' => url('/admin/login')],
+        ['label' => 'Antrian', 'href' => url('/antrian')],
     ];
 @endphp
 
@@ -15,7 +15,7 @@
 
         <div class="pubnav__links">
             @foreach ($links as $i => $link)
-                <a href="{{ $link['href'] }}" data-label="{{ $link['label'] }}" @class(['is-active' => $i === 0])>{{ $link['label'] }}</a>
+                <a href="{{ $link['href'] }}" data-label="{{ $link['label'] }}" @class(['is-active' => ($i === 0 && request()->is('/')) || ($link['label'] === 'Antrian' && request()->is('antrian'))])>{{ $link['label'] }}</a>
             @endforeach
         </div>
 

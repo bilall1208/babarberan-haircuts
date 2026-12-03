@@ -12,6 +12,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('css/babarberan.css') }}">
     <link rel="stylesheet" href="{{ asset('css/motion.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/glass.css') }}">
 </head>
 <body>
     @include('partials.public-nav')
@@ -22,5 +23,7 @@
 
     <script src="{{ asset('js/site.js') }}" defer></script>
     <script src="{{ asset('js/motion.js') }}" defer></script>
+    <script src="{{ asset('js/katalog.js') }}" defer></script>
+    <script src="{{ asset('js/antrian.js') }}" defer></script>
 </body>
 </html>

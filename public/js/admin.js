@@ -83,34 +83,52 @@
     });
   }
 
-  // ---- 5. Form transaksi: banyak layanan + pembayaran ----
+   // ---- 5. Form transaksi: banyak layanan, koreksi (jumlah negatif), pembayaran ----
   var form = document.querySelector('[data-transaksi-form]');
   if (!form) return;
 
-  var list     = form.querySelector('[data-items]');
-  var tpl      = form.querySelector('#item-template');
-  var addBtn   = form.querySelector('[data-item-add]');
-  var totalEl  = form.querySelector('[data-total-value]');
-  var calcEl   = form.querySelector('[data-total-calc]');
-  var tanggal  = form.querySelector('#tanggal');
+  var allowNeg = form.dataset.negatif === '1';
+
+  var list    = form.querySelector('[data-items]');
+  var tpl     = form.querySelector('#item-template');
+  var addBtn  = form.querySelector('[data-item-add]');
+  var totalEl = form.querySelector('[data-total-value]');
+  var calcEl  = form.querySelector('[data-total-calc]');
+  var noteBlk = form.querySelector('[data-note-block]');
 
   var methods    = [].slice.call(form.querySelectorAll('[data-pay-method]'));
   var cashBlocks = [].slice.call(form.querySelectorAll('[data-pay-cash]'));
   var refBlock   = form.querySelector('[data-pay-ref]');
+  var refundNote = form.querySelector('[data-pay-refund]');
   var bayar      = form.querySelector('#jumlah_bayar');
   var change     = form.querySelector('[data-change]');
   var changeHelp = form.querySelector('[data-change-help]');
 
+  var state = { total: 0 };
+
+  function signed(s) {
+    s = String(s || '');
+    var neg = allowNeg && s.charAt(0) === '-';
+    var n = parseInt(s.replace(/\D/g, ''), 10) || 0;
+    return neg ? -n : n;
+  }
+  function rpS(n) { return (n < 0 ? '-' : '') + 'Rp' + fmt(Math.abs(n)); }
+
   function rows() { return [].slice.call(list.querySelectorAll('[data-item]')); }
+  function qtyOf(r) { return signed(r.querySelector('[data-f="qty"]').value); }
 
   function totals() {
-    var total = 0, unit = 0;
+    var total = 0, unit = 0, anyNeg = false;
     rows().forEach(function (r) {
       total += r._sub || 0;
-      unit  += digits(r.querySelector('[data-f="qty"]').value);
+      var q = qtyOf(r);
+      unit += q;
+      if (q < 0) anyNeg = true;
     });
-    totalEl.textContent = rp(total);
-    calcEl.textContent  = rows().length + ' layanan · ' + unit + ' unit';
+    state.total = total;
+    totalEl.textContent = rpS(total);
+    calcEl.textContent  = rows().length + ' layanan · ' + unit + ' unit' + (total < 0 ? ' · koreksi' : '');
+    if (noteBlk) noteBlk.hidden = !anyNeg;
     renderPay();
   }
 
@@ -146,8 +164,8 @@
     var sub     = row.querySelector('[data-subtotal]');
 
     function update() {
-      row._sub = digits(harga.value) * digits(qty.value);
-      sub.textContent = rp(row._sub);
+      row._sub = digits(harga.value) * signed(qty.value);
+      sub.textContent = rpS(row._sub);
       totals();
     }
 
@@ -179,8 +197,12 @@
       harga.value = d ? fmt(d) : '';
       update();
     });
+
     qty.addEventListener('input', function () {
-      qty.value = qty.value.replace(/\D/g, '');
+      var v = qty.value.replace(/[^\d-]/g, '');
+      var neg = allowNeg && v.charAt(0) === '-';
+      v = (neg ? '-' : '') + v.replace(/-/g, '');
+      qty.value = v.slice(0, neg ? 3 : 2);
       update();
     });
 
@@ -221,23 +243,25 @@
   }
 
   function renderPay() {
-    var tunai = metode() === 'tunai';
-    cashBlocks.forEach(function (el) { el.hidden = !tunai; });
-    if (refBlock) refBlock.hidden = tunai;
-    if (!tunai) return;
+    var refund = state.total <= 0;
+    var tunai  = metode() === 'tunai';
 
-    var total = digits(totalEl.textContent);
-    var uang  = digits(bayar.value);
+    cashBlocks.forEach(function (el) { el.hidden = refund || !tunai; });
+    if (refBlock)   refBlock.hidden   = tunai;
+    if (refundNote) refundNote.hidden = !refund;
+    if (refund || !tunai) return;
+
+    var uang = digits(bayar.value);
 
     if (!uang) {
       change.textContent = 'Rp0';
       changeHelp.textContent = '\u00a0';
-    } else if (uang >= total) {
-      change.textContent = rp(uang - total);
+    } else if (uang >= state.total) {
+      change.textContent = rp(uang - state.total);
       changeHelp.textContent = '\u00a0';
     } else {
       change.textContent = 'Rp0';
-      changeHelp.textContent = 'Kurang ' + rp(total - uang) + ' dari total.';
+      changeHelp.textContent = 'Kurang ' + rp(state.total - uang) + ' dari total.';
     }
   }
 
@@ -251,8 +275,7 @@
 
   form.querySelectorAll('[data-cash]').forEach(function (btn) {
     btn.addEventListener('click', function () {
-      var total = digits(totalEl.textContent);
-      var nilai = btn.dataset.cash === 'pas' ? total : parseInt(btn.dataset.cash, 10);
+      var nilai = btn.dataset.cash === 'pas' ? Math.max(state.total, 0) : parseInt(btn.dataset.cash, 10);
       bayar.value = nilai ? fmt(nilai) : '';
       renderPay();
     });
@@ -267,12 +290,14 @@
       first.querySelector('[data-f="qty"]').value = '1';
       first._choose(null, true);
 
-      tanggal.value = tanggal.defaultValue;
       var tunai = form.querySelector('[data-pay-method][value="tunai"]');
       if (tunai) tunai.checked = true;
       bayar.value = '';
-      var ref = form.querySelector('#referensi');
-      if (ref) ref.value = '';
+
+      ['referensi', 'catatan', 'koreksi_dari'].forEach(function (n) {
+        var el = form.querySelector('[name="' + n + '"]');
+        if (el) el.value = '';
+      });
 
       reindex();
       totals();

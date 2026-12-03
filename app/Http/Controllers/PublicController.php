@@ -4,6 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Layanan;
 use App\Models\ProfilUsaha;
+use App\Models\Katalog;
+use App\Models\Antrian;
+use Illuminate\Http\Request;
 
 class PublicController extends Controller
 {
@@ -11,7 +14,7 @@ class PublicController extends Controller
     {
         $profil = ProfilUsaha::current();
 
-        $rp   = fn ($n) => 'Rp' . number_format($n, 0, ',', '.');
+        $rp   = fn($n) => 'Rp' . number_format($n, 0, ',', '.');
         $kata = [2 => 'Dua', 3 => 'Tiga', 4 => 'Empat'];
 
         $grup = Layanan::where('aktif', true)->orderBy('id')->get()->groupBy('nama');
@@ -34,7 +37,7 @@ class PublicController extends Controller
             ];
         })->values();
 
-        $kalimat = $layanan->filter(fn ($l) => $l['ganda'])->map(function ($l) {
+        $kalimat = $layanan->filter(fn($l) => $l['ganda'])->map(function ($l) {
             $h = $l['daftar'];
 
             return 'Harga ' . $l['nama'] . ' tersedia ' . implode(', ', array_slice($h, 0, -1)) . ' dan ' . end($h) . '.';
@@ -48,7 +51,7 @@ class PublicController extends Controller
             ? $profil->hari_buka . ', mulai ' . $profil->jam_mulai . ' hingga ' . ($profil->jam_selesai ?: 'selesai') . '.'
             : 'Selasa–Minggu, mulai 13:00 hingga selesai.';
 
-                // Jawaban FAQ jam buka, dari Kelola Profil
+        // Jawaban FAQ jam buka, dari Kelola Profil
         $hariBuka = str_replace('–', ' sampai ', $profil?->hari_buka ?: 'Selasa–Minggu');
         $jamBuka  = $profil?->jam_mulai
             ? 'pukul ' . $profil->jam_mulai . '–' . ($profil->jam_selesai ?: 'selesai')
@@ -64,8 +67,32 @@ class PublicController extends Controller
 
         $ig    = $profil?->instagram ? ltrim($profil->instagram, '@') : null;
         $igUrl = $ig ? 'https://instagram.com/' . $ig : null;
+        $katalog = Katalog::where('aktif', true)->orderBy('urutan')->orderBy('id')->get();
         return view('public.home', compact(
-            'profil', 'layanan', 'catatanHarga', 'jamKunjungan', 'faqJam', 'waUrl', 'igUrl'
+            'profil',
+            'layanan',
+            'catatanHarga',
+            'jamKunjungan',
+            'faqJam',
+            'waUrl',
+            'igUrl',
+            'katalog'
         ));
+    }
+
+    public function antrian()
+    {
+        return view('public.antrian', ['awal' => Antrian::keadaan(false)]);
+    }
+
+    public function antrianStatus(Request $request)
+    {
+        $data = Antrian::keadaan(false);
+
+        if ($request->query('v') === $data['versi']) {
+            return response()->json(['sama' => true]);
+        }
+
+        return response()->json($data)->header('Cache-Control', 'no-store');
     }
 }

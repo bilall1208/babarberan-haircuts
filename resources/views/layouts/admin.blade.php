@@ -5,12 +5,14 @@
     @include('partials.favicon')
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>@yield('title', 'Admin') - Babarberan Haircuts</title>
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>@yield('title', 'Admin') | Babarberan Haircuts</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('css/babarberan.css') }}">
     <link rel="stylesheet" href="{{ asset('css/motion.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/glass.css') }}">
 </head>
 
 <body>
@@ -22,7 +24,9 @@
             ['Dashboard', 'admin.dashboard', 'admin.dashboard', true],
             ['Kelola Profil', 'admin.profil.edit', 'admin.profil.*', true],
             ['Kelola Layanan', 'admin.layanan.index', 'admin.layanan.*', true],
+            ['Kelola Katalog', 'admin.katalog.index', 'admin.katalog.*', true],
             ['Transaksi', 'admin.transaksi.index', 'admin.transaksi.*', false],
+            ['Antrian', 'admin.antrian.index', 'admin.antrian.*', false],
             ['Laporan', 'admin.laporan.index', 'admin.laporan.*', true],
         ];
 
@@ -116,6 +120,7 @@
     <x-confirm-modal />
     <script src="{{ asset('js/admin.js') }}" defer></script>
     <script src="{{ asset('js/motion.js') }}" defer></script>
+    <script src="{{ asset('js/antrian.js') }}" defer></script>
 </body>
 
 </html>

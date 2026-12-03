@@ -6,9 +6,9 @@
 
   /* 1. Elemen muncul halus saat di-scroll (halaman publik) */
   var TEXT = '.about__content, .principle, .approach__eyebrow, .services__intro, .service-item, .walkin__invite, ' +
-             '.visit-step, .gallery__head, .gallery__quote, .gallery__disclaimer, .faq__intro, .faq__item, ' +
+             '.visit-step, .catalog__head, .faq__intro, .faq__item, ' +
              '.visit__intro, .visit__item, .closing__eyebrow, .closing__title, .closing__row, .closing__bar';
-  var IMG  = '.about__photo, .gallery__item';
+  var IMG  = '.about__photo, .catalog__item';
 
   if (!reduce && 'IntersectionObserver' in window) {
     var counts = new Map();

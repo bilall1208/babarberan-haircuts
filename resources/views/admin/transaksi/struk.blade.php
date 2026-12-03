@@ -24,6 +24,9 @@
         <div class="struk__brand">
             <x-logo />
             <p class="struk__name">{{ $profil?->nama_usaha ?? 'Babarberan Haircuts' }}</p>
+            @if ($transaksi->is_koreksi)
+                <p class="struk__name">STRUK KOREKSI</p>
+            @endif
             @if ($profil?->alamat)
                 <p class="struk__meta">{{ $profil->alamat }}</p>
             @endif
@@ -39,6 +42,9 @@
             <div class="struk__row"><span>Tanggal</span><span>{{ $transaksi->tanggal->translatedFormat('d M Y') }}
                     {{ $transaksi->created_at->format('H:i') }}</span></div>
             <div class="struk__row"><span>Kasir</span><span>{{ $transaksi->user?->name ?? '-' }}</span></div>
+            @if ($transaksi->catatan)
+                <div class="struk__row"><span>Alasan</span><span>{{ $transaksi->catatan }}</span></div>
+            @endif
         </div>
 
         <div class="struk__rule"></div>
@@ -61,7 +67,9 @@
 
         <div class="struk__rows">
             <div class="struk__row"><span>Metode</span><span>{{ $transaksi->metode_label }}</span></div>
-            @if ($transaksi->metode_bayar === 'tunai')
+            @if ($transaksi->total <= 0)
+                <div class="struk__row"><span>Jenis</span><span>KOREKSI</span></div>
+            @elseif ($transaksi->metode_bayar === 'tunai')
                 <div class="struk__row"><span>Bayar</span><span>@rp($transaksi->jumlah_bayar)</span></div>
                 <div class="struk__row"><span>Kembali</span><span>@rp($transaksi->kembalian)</span></div>
             @else
@@ -84,9 +92,12 @@
     </div>
 
     <script>
-        window.addEventListener('load', function() {
-            window.print();
-        });
+    window.addEventListener('afterprint', function () {
+        @if (request()->boolean('otomatis'))
+            location.replace('{{ route('admin.transaksi.show', $transaksi) }}');
+        @endif
+    });
+    window.addEventListener('load', function () { window.print(); });
     </script>
 </body>
 

@@ -6,15 +6,15 @@
 @section('content')
 @php
     $admin    = auth()->user()->isAdmin();
-    $tanggal  = old('tanggal', $edit?->tanggal?->toDateString() ?? now()->toDateString());
-    $metode   = old('metode_bayar', $edit?->metode_bayar ?? 'tunai');
-    $bayarVal = old('jumlah_bayar', ($edit && $edit->metode_bayar === 'tunai') ? $edit->jumlah_bayar : null);
+    $metode   = old('metode_bayar', 'tunai');
+    $bayarVal = old('jumlah_bayar');
+    $catatan  = old('catatan', $koreksi ? 'Koreksi ' . $koreksi->kode_tampil . ': ' : '');
 
-    // baris layanan: dari input lama (validasi gagal), dari transaksi yang diedit, atau satu baris kosong
+    // baris layanan: dari input lama (validasi gagal), dari koreksi (jumlah dibalik jadi negatif), atau satu baris kosong
     if (old('items')) {
         $baris = array_values(old('items'));
-    } elseif ($edit) {
-        $baris = $edit->detail->map(fn ($d) => ['layanan_id' => $d->layanan_id, 'qty' => $d->qty, 'harga' => $d->harga])->all();
+    } elseif ($koreksi) {
+        $baris = $koreksi->detail->map(fn ($d) => ['layanan_id' => $d->layanan_id, 'qty' => -$d->qty, 'harga' => $d->harga])->all();
     } else {
         $baris = [['layanan_id' => '', 'qty' => 1, 'harga' => '']];
     }
@@ -23,28 +23,25 @@
 <div class="page-heading">
     <div class="page-heading__text">
         <h1 class="page-heading__title">Transaksi.</h1>
-        <p class="page-heading__sub">Catat layanan yang selesai, periksa harga, dan kelola riwayat harian.</p>
+        <p class="page-heading__sub">Catat layanan yang selesai, periksa harga, dan lihat riwayat harian.</p>
     </div>
 </div>
 
+@if ($koreksi)
+    <div class="notice">
+        Membuat transaksi pengurang untuk {{ $koreksi->kode_tampil }}. Jumlah sudah dibalik menjadi negatif dan transaksi asli tidak diubah.
+    </div>
+@endif
+
 <form id="catat" class="card-white card-form" method="POST" novalidate data-transaksi-form
-      action="{{ $edit ? route('admin.transaksi.update', $edit) : route('admin.transaksi.store') }}">
+      data-negatif="{{ $admin ? 1 : 0 }}" action="{{ route('admin.transaksi.store') }}">
     @csrf
-    @if ($edit) @method('PUT') @endif
+    <input type="hidden" name="koreksi_dari" value="{{ old('koreksi_dari', $koreksi?->id) }}">
 
     <div class="form-heading">
-        <h2>{{ $edit ? 'Ubah transaksi ' . $edit->kode_tampil : 'Catat transaksi' }}</h2>
+        <h2>{{ $koreksi ? 'Koreksi transaksi ' . $koreksi->kode_tampil : 'Catat transaksi' }}</h2>
     </div>
 
-    <div class="form-row">
-        <div class="field @error('tanggal') has-error @enderror">
-            <label class="field__label" for="tanggal">Tanggal *</label>
-            <input class="field__control" type="date" id="tanggal" name="tanggal" value="{{ $tanggal }}">
-            @error('tanggal') <span class="field__help">!&nbsp;&nbsp;{{ $message }}</span> @enderror
-        </div>
-    </div>
-
-    {{-- Daftar layanan dalam satu struk --}}
     <div class="items" data-items>
         @foreach ($baris as $i => $val)
             @include('admin.transaksi._item', ['i' => $i, 'val' => $val, 'layanan' => $layanan, 'admin' => $admin])
@@ -56,9 +53,21 @@
         <x-button variant="secondary" icon="plus" data-item-add>Tambah layanan</x-button>
     </div>
 
+    @if ($admin)
+        <p class="muted-12">Untuk mengurangi atau membatalkan transaksi yang salah, isi jumlah negatif (mis. <b>-1</b>). Transaksi lama tidak bisa diubah atau dihapus.</p>
+    @endif
+
     <template id="item-template">
         @include('admin.transaksi._item', ['i' => '__i__', 'val' => [], 'layanan' => $layanan, 'admin' => $admin])
     </template>
+
+    {{-- Alasan koreksi: muncul otomatis saat ada jumlah negatif --}}
+    <div class="field @error('catatan') has-error @enderror" data-note-block hidden>
+        <label class="field__label" for="catatan">Alasan koreksi *</label>
+        <input class="field__control" id="catatan" name="catatan" type="text" maxlength="150" autocomplete="off"
+               placeholder="Mis. salah memilih layanan" value="{{ $catatan }}">
+        <span class="field__help">@error('catatan') !&nbsp;&nbsp;{{ $message }} @else Wajib diisi untuk transaksi dengan jumlah negatif. @enderror</span>
+    </div>
 
     <div class="divider"></div>
 
@@ -99,11 +108,12 @@
         <button type="button" class="chip" data-cash="100000">Rp100.000</button>
     </div>
 
+    <p class="muted-12" data-pay-refund hidden>Total nol atau negatif dicatat sebagai koreksi/pengembalian, tanpa uang diterima.</p>
+
     <div class="field" data-pay-ref hidden>
         <label class="field__label" for="referensi">No. referensi (opsional)</label>
         <input class="field__control" id="referensi" name="referensi" type="text" maxlength="50" autocomplete="off"
-               placeholder="Mis. nomor referensi QRIS atau bukti transfer"
-               value="{{ old('referensi', $edit?->referensi) }}">
+               placeholder="Mis. nomor referensi QRIS atau bukti transfer" value="{{ old('referensi') }}">
         <span class="field__help">Pembayaran non-tunai dicatat lunas sesuai total.</span>
     </div>
 
@@ -118,8 +128,8 @@
     </div>
 
     <div class="form-actions">
-        <x-button type="submit">{{ $edit ? 'Simpan perubahan' : 'Simpan transaksi' }}</x-button>
-        @if ($edit)
+        <x-button type="submit">{{ $koreksi ? 'Simpan koreksi' : 'Simpan transaksi' }}</x-button>
+        @if ($koreksi)
             <x-button variant="secondary" :href="route('admin.transaksi.index')">Batal</x-button>
         @else
             <x-button variant="secondary" data-form-reset>Reset formulir</x-button>

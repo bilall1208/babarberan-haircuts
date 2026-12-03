@@ -1,0 +1,845 @@
+/* ==========================================================
+   GLASS — Mindly-inspired monochrome glassmorphism
+   Untuk halaman publik + admin + kasir.
+   Muat paling akhir, setelah babarberan.css dan motion.css.
+
+   Arah visual:
+   - Background warm off-white, bukan putih/biru pastel.
+   - Cahaya radial abu-abu dan lavender sangat tipis.
+   - Panel kaca putih transparan dengan blur 16px.
+   - Border putih tipis dan shadow lembut.
+   - Dark mode: hitam pekat dengan pantulan cahaya putih.
+
+   Tema:
+   - Default: light mode.
+   - Dark mode: tambahkan data-theme="dark" pada html atau body.
+   ========================================================== */
+
+
+/* ==========================================================
+   1. DESIGN TOKENS — LIGHT MODE
+   ========================================================== */
+
+:root {
+    color-scheme: light;
+
+    /* Background */
+    --bg-base: #F7F6F2;
+    --bg-1: rgba(255, 255, 255, 0.96);
+    --bg-2: rgba(220, 220, 224, 0.55);
+    --bg-3: rgba(231, 230, 237, 0.62);
+    --bg-4: rgba(255, 255, 255, 0.82);
+
+    /* Glass surfaces */
+    --glass-bg: rgba(255, 255, 255, 0.45);
+    --glass-strong: rgba(255, 255, 255, 0.68);
+    --glass-border: rgba(255, 255, 255, 0.82);
+    --glass-line: rgba(25, 25, 25, 0.09);
+
+    /* Glass effects */
+    --glass-blur: blur(16px) saturate(115%);
+    --glass-shadow:
+        0 8px 32px rgba(28, 28, 35, 0.075),
+        inset 0 1px 0 rgba(255, 255, 255, 0.78);
+    --glass-gradient: linear-gradient(
+        135deg,
+        rgba(255, 255, 255, 0.72) 0%,
+        rgba(255, 255, 255, 0.34) 48%,
+        rgba(255, 255, 255, 0.16) 100%
+    );
+
+    /* Soft ambient glow */
+    --glow-a: rgba(190, 198, 255, 0.42);
+    --glow-b: rgba(224, 224, 232, 0.52);
+    --glow-c: rgba(255, 255, 255, 0.96);
+
+    /* Text and controls */
+    --surface-muted: rgba(20, 20, 20, 0.045);
+    --surface-hover: rgba(255, 255, 255, 0.72);
+    --control-bg: rgba(255, 255, 255, 0.72);
+    --control-border: rgba(20, 20, 20, 0.12);
+    --overlay-bg: rgba(20, 20, 24, 0.28);
+
+    --radius: 18px;
+    --radius-sm: 12px;
+}
+
+
+/* ==========================================================
+   2. DESIGN TOKENS — DARK MODE
+   Aktif jika html/body memiliki data-theme="dark".
+   ========================================================== */
+
+[data-theme="dark"] {
+    color-scheme: dark;
+
+    --bg-base: #0A0A0A;
+    --bg-1: rgba(255, 255, 255, 0.15);
+    --bg-2: rgba(105, 105, 115, 0.30);
+    --bg-3: rgba(255, 255, 255, 0.075);
+    --bg-4: rgba(35, 35, 38, 0.88);
+
+    --glass-bg: rgba(255, 255, 255, 0.06);
+    --glass-strong: rgba(255, 255, 255, 0.10);
+    --glass-border: rgba(255, 255, 255, 0.18);
+    --glass-line: rgba(255, 255, 255, 0.12);
+
+    --glass-blur: blur(16px) saturate(120%);
+    --glass-shadow:
+        0 8px 32px rgba(0, 0, 0, 0.60),
+        inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    --glass-gradient: linear-gradient(
+        135deg,
+        rgba(255, 255, 255, 0.12) 0%,
+        rgba(255, 255, 255, 0.045) 48%,
+        rgba(255, 255, 255, 0.015) 100%
+    );
+
+    --glow-a: rgba(255, 255, 255, 0.13);
+    --glow-b: rgba(125, 125, 140, 0.16);
+    --glow-c: rgba(255, 255, 255, 0.08);
+
+    --surface-muted: rgba(255, 255, 255, 0.055);
+    --surface-hover: rgba(255, 255, 255, 0.10);
+    --control-bg: rgba(255, 255, 255, 0.075);
+    --control-border: rgba(255, 255, 255, 0.16);
+    --overlay-bg: rgba(0, 0, 0, 0.58);
+}
+
+
+/* ==========================================================
+   3. PAGE BACKGROUND — SOFT RADIAL LIGHT
+   ========================================================== */
+
+html {
+    min-height: 100%;
+    background: var(--bg-base);
+}
+
+body {
+    min-height: 100vh;
+    background: transparent;
+}
+
+/* Ambient light behind the interface */
+body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+
+    background:
+        radial-gradient(
+            48% 42% at 8% 4%,
+            var(--glow-a) 0%,
+            transparent 72%
+        ),
+        radial-gradient(
+            42% 40% at 94% 10%,
+            var(--glow-b) 0%,
+            transparent 72%
+        ),
+        radial-gradient(
+            52% 46% at 78% 100%,
+            var(--glow-c) 0%,
+            transparent 72%
+        ),
+        var(--bg-base);
+}
+
+.admin,
+.login {
+    background: transparent;
+}
+
+
+/* ==========================================================
+   4. UNIVERSAL GLASS PANELS
+   ========================================================== */
+
+.card-white,
+.card-line,
+.note-card,
+.item-row,
+.saved,
+.metric,
+.table,
+.svc-list,
+.record,
+.faq__item,
+.visit__item,
+.service-item,
+.notice,
+.modal__dialog,
+.logo-box,
+.check-row,
+.empty-state,
+.inline-error
+/* Panel Antrian */
+.queue-panel,
+.queue-stat,
+.q-card,
+.q-row {
+    position: relative;
+    background-color: var(--glass-bg);
+    background-image: var(--glass-gradient);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius);
+
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+
+    box-shadow: var(--glass-shadow);
+}
+
+/* Stronger glass for important surfaces */
+.modal__dialog,
+.saved {
+    background-color: var(--glass-strong);
+}
+
+.notice,
+.check-row,
+.inline-error {
+    border-radius: var(--radius-sm);
+}
+
+.empty-state {
+    border-style: dashed;
+    border-color: var(--glass-border);
+}
+
+
+/* ==========================================================
+   5. SUBTLE LIGHT REFLECTION
+   Tidak menggunakan pseudo-element pada semua kartu agar
+   tidak mengganggu isi, tombol, atau layout komponen.
+   ========================================================== */
+
+.metric::after,
+.card-white::after,
+.card-line::after,
+.note-card::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 42%;
+    height: 1px;
+    pointer-events: none;
+    background: linear-gradient(
+        90deg,
+        rgba(255, 255, 255, 0.9),
+        rgba(255, 255, 255, 0)
+    );
+    opacity: 0.8;
+}
+
+
+/* ==========================================================
+   6. METRIC, TABLE, AND LIST
+   ========================================================== */
+
+.metric {
+    padding: 20px 22px 16px;
+}
+
+
+.table__head,
+.svc-head {
+    background: var(--surface-muted);
+}
+
+.table__row {
+    border-bottom-color: var(--glass-line);
+}
+
+.table__row:hover,
+.svc-row:hover {
+    background: var(--surface-hover);
+}
+
+.svc-row {
+    border-bottom-color: var(--glass-line);
+}
+
+.record {
+    padding: 16px;
+    margin-bottom: 12px;
+}
+
+.bar__track {
+    background: var(--surface-muted);
+    border-radius: 999px;
+}
+
+.bar__fill {
+    border-radius: 999px;
+}
+
+
+/* ==========================================================
+   7. BUTTONS, INPUTS, AND CHIPS
+   ========================================================== */
+
+.btn {
+    border-radius: var(--radius-sm);
+}
+
+.btn--primary {
+    color: #FFFFFF;
+    background: #111111;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.btn--primary:hover {
+    background: #303030;
+}
+
+[data-theme="dark"] .btn--primary {
+    color: #111111;
+    background: #F5F5F5;
+}
+
+[data-theme="dark"] .btn--primary:hover {
+    background: #DCDCDC;
+}
+
+.btn--secondary {
+    background: var(--glass-bg);
+    border: 1px solid var(--control-border);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+}
+
+.btn--secondary:hover {
+    background: var(--surface-hover);
+}
+
+.field__control {
+    color: inherit;
+    background: var(--control-bg);
+    border: 1px solid var(--control-border);
+    border-radius: var(--radius-sm);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+}
+
+.field__control[readonly] {
+    background: var(--surface-muted);
+}
+
+.dropdown__list {
+    background: var(--glass-strong);
+    border: 1px solid var(--control-border);
+    border-radius: var(--radius-sm);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.10);
+    overflow: hidden;
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+}
+
+.dropdown__option.is-selected {
+    background: var(--surface-muted);
+}
+
+.pay-option span {
+    background: var(--glass-bg);
+    border: 1px solid var(--control-border);
+    border-radius: var(--radius-sm);
+}
+
+.pay-option input:checked + span {
+    color: #FFFFFF;
+    background: #111111;
+    border-color: transparent;
+}
+
+[data-theme="dark"] .pay-option input:checked + span {
+    color: #111111;
+    background: #F5F5F5;
+}
+
+.chip {
+    border: 1px solid var(--control-border);
+    background: var(--glass-bg);
+    border-radius: 999px;
+}
+
+.change-box {
+    background: var(--surface-muted);
+    border-radius: var(--radius-sm);
+}
+
+.badge {
+    border-radius: 999px;
+}
+
+
+/* ==========================================================
+   8. NOTIFICATIONS AND MODALS
+   ========================================================== */
+
+.toast {
+    border-radius: 14px;
+    border-color: var(--glass-border);
+    box-shadow: var(--glass-shadow);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+}
+
+.toast--success {
+    color: #FFFFFF;
+    background: rgba(17, 17, 17, 0.90);
+    border-color: rgba(255, 255, 255, 0.12);
+}
+
+.toast--error {
+    background: var(--glass-strong);
+    border-color: var(--control-border);
+}
+
+.modal__scrim {
+    background: var(--overlay-bg);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+}
+
+
+/* ==========================================================
+   9. ADMIN SIDEBAR, TOPBAR, AND MOBILE NAVIGATION
+   ========================================================== */
+
+.sidebar {
+    color: #FFFFFF;
+    background: rgba(15, 15, 16, 0.88);
+    border-right: 1px solid rgba(255, 255, 255, 0.10);
+    -webkit-backdrop-filter: blur(22px) saturate(120%);
+    backdrop-filter: blur(22px) saturate(120%);
+}
+
+.sidebar__item {
+    border-radius: 10px;
+}
+
+.sidebar__item.is-active {
+    color: #111111;
+    background: rgba(255, 255, 255, 0.94);
+}
+
+.topbar {
+    background: var(--glass-strong);
+    border-bottom: 1px solid var(--glass-border);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+}
+
+.mobile-bar {
+    background: var(--glass-strong);
+    border-bottom: 1px solid var(--glass-border);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+}
+
+.mobile-nav__item {
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-sm);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+}
+
+.mobile-nav__item.is-active {
+    color: #FFFFFF;
+    background: #111111;
+    border-color: transparent;
+}
+
+[data-theme="dark"] .mobile-nav__item.is-active {
+    color: #111111;
+    background: #F5F5F5;
+}
+
+@media (min-width: 1024px) {
+    .sidebar {
+        position: sticky;
+        top: 0;
+        align-self: flex-start;
+        height: calc(100 * var(--vh, 1vh));
+        overflow-y: auto;
+    }
+
+    .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+    }
+}
+
+@media (max-width: 1023px) {
+    .mobile-admin {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+    }
+}
+
+
+/* ==========================================================
+   10. LOGIN PAGE
+   ========================================================== */
+
+.login__panel {
+    background: var(--glass-strong);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius);
+    box-shadow: var(--glass-shadow);
+    -webkit-backdrop-filter: blur(24px) saturate(120%);
+    backdrop-filter: blur(24px) saturate(120%);
+}
+
+/* Dark editorial section with restrained monochrome glow */
+.login__editorial {
+    background:
+        radial-gradient(
+            70% 55% at 10% 0%,
+            var(--glow-a),
+            transparent 65%
+        ),
+        radial-gradient(
+            60% 50% at 95% 100%,
+            var(--glow-b),
+            transparent 65%
+        ),
+        #111111;
+}
+
+.login__photo {
+    border-radius: var(--radius);
+    overflow: hidden;
+}
+
+
+/* ==========================================================
+   11. PUBLIC PAGE — FLOATING NAVBAR
+   ========================================================== */
+
+header.container {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    padding-top: 12px;
+}
+
+header.container > .divider {
+    display: none;
+}
+
+.pubnav {
+    height: auto;
+    min-height: 64px;
+    padding: 8px 24px;
+
+    background-color: var(--glass-strong);
+    background-image: var(--glass-gradient);
+
+    border: 1px solid var(--glass-border);
+    border-radius: 999px;
+
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+
+    box-shadow: var(--glass-shadow);
+}
+
+.mobile-menu {
+    background: var(--glass-strong);
+    border: 1px solid var(--glass-border);
+    -webkit-backdrop-filter: blur(24px) saturate(120%);
+    backdrop-filter: blur(24px) saturate(120%);
+}
+
+
+/* ==========================================================
+   12. PUBLIC PAGE — PHOTOS, SECTIONS, AND CARDS
+   ========================================================== */
+
+.hero-photo,
+.about__img,
+.gallery__img {
+    border-radius: var(--radius);
+    overflow: hidden;
+}
+
+.services__list,
+.faq__list,
+.visit__list {
+    gap: 14px;
+}
+
+.service-item {
+    padding: 22px 24px;
+    gap: 0;
+}
+
+.service-item .divider {
+    display: none;
+}
+
+.service-item__row {
+    padding-top: 0;
+}
+
+.faq__item {
+    padding: 18px 22px;
+}
+
+.visit__item {
+    padding: 14px 22px 16px;
+}
+
+.walkin,
+.visit {
+    background-color: var(--glass-bg);
+    background-image: var(--glass-gradient);
+    border-block: 1px solid var(--glass-border);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+}
+
+
+/* ==========================================================
+   13. DARK SECTIONS — APPROACH AND CLOSING
+   ========================================================== */
+
+.approach,
+.closing {
+    color: #FFFFFF;
+    background:
+        radial-gradient(
+            60% 140% at 8% 0%,
+            var(--glow-a),
+            transparent 62%
+        ),
+        radial-gradient(
+            50% 120% at 95% 100%,
+            var(--glow-b),
+            transparent 62%
+        ),
+        #111111;
+}
+
+.approach__list {
+    gap: 20px;
+}
+
+.principle {
+    padding: 24px;
+    background: rgba(255, 255, 255, 0.075);
+    border: 1px solid rgba(255, 255, 255, 0.17);
+    border-radius: var(--radius);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+}
+
+.principle__line {
+    display: none;
+}
+
+
+/* ==========================================================
+   14. ACCESSIBILITY / FALLBACK
+   ========================================================== */
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    :root {
+        --glass-bg: rgba(255, 255, 255, 0.92);
+        --glass-strong: rgba(255, 255, 255, 0.97);
+    }
+
+    [data-theme="dark"] {
+        --glass-bg: rgba(35, 35, 35, 0.96);
+        --glass-strong: rgba(28, 28, 28, 0.98);
+    }
+
+    .sidebar {
+        background: #111111;
+    }
+
+    .walkin,
+    .visit {
+        background: var(--glass-strong);
+    }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+    :root {
+        --glass-bg: #FFFFFF;
+        --glass-strong: #FFFFFF;
+    }
+
+    [data-theme="dark"] {
+        --glass-bg: #202020;
+        --glass-strong: #181818;
+    }
+
+    .sidebar {
+        background: #111111;
+    }
+
+    .walkin,
+    .visit {
+        background: var(--glass-strong);
+    }
+
+    .principle {
+        background: #1C1C1C;
+    }
+}
+
+
+/* ==========================================================
+   15. SMALL SCREEN REFINEMENTS
+   ========================================================== */
+
+@media (max-width: 640px) {
+    :root {
+        --radius: 15px;
+        --radius-sm: 10px;
+    }
+
+    .pubnav {
+        padding: 8px 14px;
+        min-height: 56px;
+    }
+
+    .service-item {
+        padding: 18px;
+    }
+
+    .metric {
+        padding: 17px;
+    }
+}
+
+/* ===== FIX RESPONSIF ===== */
+body { min-height: 100vh; min-height: 100dvh; }
+html, body { overflow-x: clip; }
+
+/* tabel & daftar layanan tetap bisa digeser, sudut tetap membulat */
+.table, .svc-list { overflow-x: auto; overflow-y: hidden; }
+
+/* jangan blur input (berat + rawan bug di iOS) */
+.field__control {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+
+/* dropdown terbuka harus di atas item-row lain */
+.item-row:has(.dropdown.is-open) { z-index: 30; }
+
+@media (max-width: 1023px) {
+    /* Kelola Layanan: beri ruang di dalam kartu */
+    .svc-list { padding: 4px 16px; }
+    .svc-row  { padding: 20px 0 16px; margin-bottom: 0; }
+    .svc-row:last-child { border-bottom: 0; }
+    .svc-name { overflow-wrap: anywhere; }
+
+    /* Form: cegah zoom otomatis iOS & input tanggal melebar */
+    .field__control { font-size: 16px; }
+    input[type="date"].field__control,
+    input[type="time"].field__control {
+        -webkit-appearance: none;
+        appearance: none;
+        display: block;
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        min-height: 52px;
+    }
+    input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+
+    .item-row { padding: 16px; }
+    .record   { padding: 14px; }
+}
+
+/* HP kecil (<= 380px) */
+@media (max-width: 380px) {
+    .workspace__main { padding: 16px; }
+    .metric__value { font-size: clamp(26px, 9vw, 38px); }
+    .svc-name { font-size: 19px; }
+    .svc-price { font-size: 16px; }
+}
+
+/* ===== FIX TRANSAKSI MOBILE ===== */
+@media (max-width: 1023px) {
+    /* form tanpa kartu luar (sesuai Figma), item-row tetap kartu */
+    .card-form {
+        background: none;
+        border: 0;
+        box-shadow: none;
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+        border-radius: 0;
+        padding: 0;
+    }
+    .card-form::after { display: none; }
+
+    .items { gap: 16px; }
+    .item-row { padding: 16px; gap: 14px; }
+    .item-row .form-row { gap: 14px; }
+
+    /* tombol tambah layanan & aksi */
+    .card-form > .btn,
+    .items + .btn,
+    .btn--add { width: 100%; }
+
+    /* metode bayar: boleh turun baris */
+    .pay-options { flex-wrap: wrap; }
+    .pay-option  { flex: 1 1 calc(50% - 4px); min-width: 0; }
+
+    .quick-cash { gap: 8px; }
+    .chip { padding: 10px 14px; }
+
+    /* total */
+    .total-row { gap: 12px; flex-wrap: wrap; }
+    .total-row__value { font-size: 26px; overflow-wrap: anywhere; }
+
+    /* konfirmasi tersimpan */
+    .saved { padding: 20px; }
+    .saved__item { flex-wrap: wrap; }
+    .saved__pay { gap: 20px; }
+    .saved__title { font-size: 22px; }
+}
+
+/* ==========================================================
+   ANTRIAN — GLASSMORPHISM
+   ========================================================== */
+
+.queue-panel,
+.queue-stat,
+.q-card,
+.q-row {
+    background-color: var(--glass-bg);
+    background-image: var(--glass-gradient);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius);
+
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+
+    box-shadow: var(--glass-shadow);
+}
+
+/* Override background panel antrian admin/kasir */
+.queue-columns .queue-panel {
+    background-color: var(--glass-bg);
+    background-image: var(--glass-gradient);
+}
+
+/* Efek hover pada kartu antrian */
+.q-card:hover,
+.q-row:hover {
+    background-color: var(--surface-hover);
+}
